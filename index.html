@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>海拉鲁大陆</title>
+<meta name="description" content="海拉鲁大陆互动地图，收录神庙、呀哈哈、装备、宝箱、首领等近 4000 个标记点，全中文。">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="css/style.css?v=1795000905">
+</head>
+<body>
+
+<header class="topbar">
+  <button class="icon-btn only-mobile" id="btnPanel" aria-label="打开分类面板">
+    <i class="burger"></i>
+  </button>
+
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <div class="brand-text">
+      <h1>海拉鲁大陆</h1>
+      <p>海拉鲁全图 · 神庙 / 呀哈哈 / 宝箱 / 首领</p>
+    </div>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+    <input id="q" type="search" placeholder="搜索神庙、地点、装备、任务…" autocomplete="off" spellcheck="false">
+    <kbd>/</kbd>
+    <div class="results" id="results" hidden></div>
+  </div>
+
+  <div class="top-actions">
+    <button class="ghost-btn" id="btnFit" title="回到全图">全图</button>
+    <button class="ghost-btn" id="btnDone" title="显示/隐藏已收集">已收集</button>
+  </div>
+</header>
+
+<aside class="panel" id="panel">
+  <div class="panel-head">
+    <span>标记分类</span>
+    <div class="panel-actions">
+      <button id="allOn">全选</button>
+      <button id="allOff">清空</button>
+    </div>
+  </div>
+
+  <div class="panel-body" id="catTree"></div>
+
+  <div class="panel-foot">
+    <div class="progress-label">
+      <span>收集进度</span>
+      <span><b id="doneCount">0</b> / <b id="totalCount">0</b></span>
+    </div>
+    <div class="progress-bar"><i id="progressFill"></i></div>
+    <button class="bloodmoon-btn" id="btnBloodMoon" title="清除全部敌人标记">
+      <span class="moon-ico"></span>
+      <span class="bm-text"><b>血月</b><small id="bmSub">暂无敌人标记</small></span>
+    </button>
+    <button class="reset-btn" id="btnReset">重置收集记录</button>
+  </div>
+</aside>
+
+<main id="map" aria-label="海拉鲁地图"></main>
+
+<div class="detail" id="detail" hidden>
+  <button class="detail-close" id="detailClose" aria-label="关闭">×</button>
+  <div class="detail-shot">
+    <canvas id="shotCanvas" width="384" height="200"></canvas>
+    <div class="shot-pin"></div>
+    <span class="shot-tag" id="shotTag">位置预览</span>
+  </div>
+  <div class="detail-body">
+    <div class="detail-cat"><i id="detailDot"></i><span id="detailCat"></span></div>
+    <h2 id="detailName"></h2>
+    <p class="detail-en" id="detailEn"></p>
+    <p class="detail-desc" id="detailDesc"></p>
+    <div class="detail-tags" id="detailTags"></div>
+    <div class="detail-meta">
+      <div><span>坐标</span><b id="detailCoord">—</b></div>
+      <div><span>编号</span><b id="detailId">—</b></div>
+    </div>
+    <button class="collect-btn" id="btnCollect">
+      <span class="tick">✓</span><span id="collectLabel">标记为已收集</span>
+    </button>
+  </div>
+</div>
+
+<div class="legend" id="legend" hidden></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="data/map-data.js?v=1795000905"></script>
+<script src="js/icons.js?v=1795000905"></script>
+<script src="data/regions.js?v=1795000905"></script>
+<script src="data/regions-game.js?v=1795000905"></script>
+<script src="data/place-names.js?v=1795000905"></script>
+<script src="js/app.js?v=1795000905"></script>
+</body>
+</html>
