@@ -1,0 +1,12 @@
+# 系统缓存
+.DS_Store
+**/.DS_Store
+
+# 地图瓦片：体积约 948MB/39796 张，且涉及游戏素材版权。
+# 运行时缺失瓦片会自动回退到 zeldamaps.com 线上源。
+# 若需本地瓦片，请用 scripts/download_tiles.py 自行下载（下载物不会被提交）。
+tiles/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
