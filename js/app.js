@@ -358,3 +358,362 @@
       L.DomEvent.on(wrap, "click", function (e) {
         L.DomEvent.stop(e);
         toggleRegions(wrap.classList.toggle("on"));
+      });
+      return wrap;
+    },
+  });
+  new RegionControl().addTo(map);
+
+  /* 地名开关。跟边界分开：全图时 15 个塔域名已经够看，地名层要到 zoom 4 才出来；
+     放大后名字多了想清屏，单关地名比连红线一起关掉更顺手。 */
+  var PlaceControl = L.Control.extend({
+    options: { position: "bottomright" },
+    onAdd: function () {
+      var wrap = L.DomUtil.create("div", "leaflet-control place-ctrl on");
+      wrap.innerHTML = '<a href="#" role="button" title="显示 / 隐藏地名（随放大逐级出现）" ' +
+        'aria-label="显示或隐藏地名">' +
+        '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M1.6 12.6L5.2 3.4l3.6 9.2"/><path d="M3 9.4h4.4"/>' +
+        '<path d="M10.6 4.4v8.2M10.6 7.1c.6-.9 1.4-1.4 2.6-1.4"/></svg></a>';
+      L.DomEvent.on(wrap, "click", function (e) {
+        L.DomEvent.stop(e);
+        placesOn = wrap.classList.toggle("on");
+        syncPlaceNames();
+      });
+      return wrap;
+    },
+  });
+  new PlaceControl().addTo(map);
+
+  /* 地址栏是否已经指定了视口（?z&x&y 或 ?id）。
+     指定了就不能让下面的「按视口高度自适应」再覆盖一遍——rAF 一定在本次任务之后才跑，
+     而带参处理在本文件末尾同步执行，所以以前每次分享链接都会被自适应拉回全图。 */
+  var urlView = (function () {
+    var q = new URLSearchParams(location.search);
+    return {
+      z: parseFloat(q.get("z")),
+      x: parseFloat(q.get("x")),
+      y: parseFloat(q.get("y")),
+      id: parseInt(q.get("id"), 10),
+    };
+  })();
+  var urlHasView = (!!urlView.id && !isNaN(urlView.id)) ||
+    (!isNaN(urlView.z) && !isNaN(urlView.x) && !isNaN(urlView.y));
+
+  map.setView(META.center, 4);
+  requestAnimationFrame(function () {
+    // 视口由地址栏决定时，必须等这一帧再设：脚本执行时容器的真实尺寸还没量到，
+    // 早设会把瓦片的像素范围算错，结果就是一屏黑、只有边角一两块瓦片。
+    if (urlHasView) {
+      map.invalidateSize();
+      if (!isNaN(urlView.z) && !isNaN(urlView.x) && !isNaN(urlView.y)) {
+        map.setView([urlView.y, urlView.x], urlView.z, { animate: false });
+      }
+      return;
+    }
+    // 按视口高度适配：上下填满，横向按需拖动。
+    // 比 fitBounds（受宽度牵制）更饱满，桌面与竖屏都适用。
+    var worldH = bounds.getNorth() - bounds.getSouth();
+    var el = document.getElementById("map");
+    var fitH = Math.log2((el.clientHeight || 700) / worldH);
+    if (isFinite(fitH)) {
+      map.setView(META.center, Math.max(META.minZoom, Math.min(fitH, META.maxZoom)), { animate: false });
+    } else {
+      map.fitBounds(bounds, { padding: [10, 10], animate: false });
+    }
+  });
+
+  /* ----------------------------------------------------------
+     3. 分类面板
+     ---------------------------------------------------------- */
+  var treeEl = document.getElementById("catTree");
+  var shown = CATS.map(function (c) { return !!c.checked; });
+  var collapsed = {};
+
+  function buildTree() {
+    var frag = document.createDocumentFragment();
+    CATS.forEach(function (c, i) {
+      if (c.parent !== null && c.parent !== undefined) return;
+      frag.appendChild(buildNode(i));
+    });
+    treeEl.innerHTML = "";
+    treeEl.appendChild(frag);
+  }
+
+  function buildNode(i) {
+    var c = CATS[i];
+    var hasKids = catChildren[i].length > 0;
+
+    var root = document.createElement("div");
+    root.className = "cat-root";
+
+    var row = document.createElement("div");
+    row.className = "cat-row";
+    row.dataset.idx = i;
+
+    var tog = document.createElement("span");
+    tog.className = "cat-toggle" + (hasKids ? "" : " leaf");
+    tog.textContent = "▼";
+    if (collapsed[i]) tog.classList.add("collapsed");
+
+    var ico = document.createElement("span");
+    ico.className = "cat-ico";
+    ico.style.setProperty("--mk", c.color);
+    ico.innerHTML = iconSvg(c.icon);
+
+    var nm = document.createElement("span");
+    nm.className = "cat-name";
+    nm.textContent = c.name;
+
+    var cnt = document.createElement("span");
+    cnt.className = "cat-count";
+    cnt.textContent = catTotal[i];
+
+    var chk = document.createElement("span");
+    chk.className = "cat-check" + (shown[i] ? " on" : "");
+
+    row.appendChild(tog);
+    row.appendChild(ico);
+    row.appendChild(nm);
+    row.appendChild(cnt);
+    row.appendChild(chk);
+    root.appendChild(row);
+
+    var kidsEl = null;
+    if (hasKids) {
+      kidsEl = document.createElement("div");
+      kidsEl.className = "cat-children" + (collapsed[i] ? "" : " open");
+      catChildren[i].forEach(function (ch) { kidsEl.appendChild(buildNode(ch)); });
+      root.appendChild(kidsEl);
+    }
+
+    // 点击整行 = 切换显示；点击三角 = 折叠
+    row.addEventListener("click", function (e) {
+      if (e.target === tog && hasKids) {
+        collapsed[i] = !collapsed[i];
+        tog.classList.toggle("collapsed", collapsed[i]);
+        kidsEl.classList.toggle("open", !collapsed[i]);
+        return;
+      }
+      /* 父项：只要还没全开就先全开，已经全开才全关。
+         不按 shown[i] 取反 —— 半选状态下点一下应该「补齐」，而不是「清空」。
+         判定只看有标记点的子项，空分类（无数据）不参与。 */
+      var kidsWithPts = catChildren[i].filter(function (k) { return catTotal[k] > 0; });
+      var allKidsOn = kidsWithPts.length > 0 &&
+        kidsWithPts.every(function (k) { return shown[k]; });
+      setShown(i, kidsWithPts.length ? !allKidsOn : !shown[i], true);
+    });
+
+    if (catTotal[i] === 0) row.classList.add("dimmed");
+    return root;
+  }
+
+  function setShown(i, val, cascade) {
+    shown[i] = val;
+    if (cascade) catChildren[i].forEach(function (ch) { setShown(ch, val, true); });
+    syncCheckUI();
+    scheduleRender();
+  }
+
+  function syncCheckUI() {
+    treeEl.querySelectorAll(".cat-row").forEach(function (row) {
+      var i = +row.dataset.idx;
+      var chk = row.querySelector(".cat-check");
+
+      /* 父项的勾选框表示「这一组子项」：
+         全开 = 实心勾，部分开启 = 横线，全关 = 空框。
+         只统计有标记点的子项 —— 空分类（源站没数据）不该把父项拖成半选。
+         父项自己若有直属标记点，单独由 shown[i] 控制，不参与勾选语义。 */
+      var kids = catChildren[i].filter(function (k) { return catTotal[k] > 0; });
+      var selfOn = !!shown[i];
+      var someKidOn = kids.some(function (k) { return shown[k]; });
+      var allKidOn = kids.length > 0 && kids.every(function (k) { return shown[k]; });
+
+      if (kids.length) {
+        chk.classList.toggle("on", allKidOn);
+        chk.classList.toggle("partial", !allKidOn && someKidOn);
+      } else {
+        chk.classList.toggle("on", selfOn);
+        chk.classList.remove("partial");
+      }
+
+      row.classList.toggle("dimmed", catTotal[i] === 0 || !(selfOn || someKidOn));
+    });
+    updateProgress();
+  }
+
+  /* 某标记是否应当显示。
+     只看这个分类自己的开关，不再回溯父级 —— 父级是「分组快捷操作」，
+     不是「显示前置条件」。否则只勾一个子项时，父项没勾就等于整组被挡掉，
+     必须先把父项打勾、再逐个取消其余子项，完全反直觉。 */
+  function catVisible(i) {
+    return !!shown[i];
+  }
+
+  /* ----------------------------------------------------------
+     4. 标记渲染
+     ---------------------------------------------------------- */
+  var layer = L.layerGroup().addTo(map);
+  var renderTimer = null;
+  var showCollected = true;
+
+  function scheduleRender() {
+    if (renderTimer) return;
+    renderTimer = requestAnimationFrame(function () { renderTimer = null; doRender(); });
+  }
+
+  function doRender() {
+    layer.clearLayers();
+    var vb = map.getBounds().pad(0.12);
+    var z = map.getZoom();
+    var visible = [];
+
+    for (var k = 0; k < points.length; k++) {
+      var p = points[k];
+      if (p.lat < vb.getSouth() || p.lat > vb.getNorth()) continue;
+      if (p.lng < vb.getWest()  || p.lng > vb.getEast())  continue;
+      if (!catVisible(p.cat)) continue;
+      if (!showCollected && collected.has(p.id)) continue;
+      visible.push(p);
+    }
+
+    if (visible.length === 0) { updateProgress(); return; }
+
+    if (visible.length > VISIBLE_LIMIT) {
+      renderClusters(visible, z);
+    } else {
+      renderPoints(visible, z);
+    }
+    updateProgress();
+  }
+
+  function makeIcon(p, z) {
+    var c = CATS[p.cat];
+    var size = z >= 7 ? 30 : (z >= 5.5 ? 25 : 20);
+    var cls = "mk" + (collected.has(p.id) ? " done" : "");
+    return L.divIcon({
+      className: "",
+      html: '<span class="' + cls + '" style="--mk:' + c.color + ';width:' + size + 'px;height:' + size +
+            'px">' + iconSvg(c.icon) + "</span>",
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+    });
+  }
+
+  /* 悬停提示：图标放大后仍然只能认出「是哪一类」，落在具体点位上要靠这个名字 */
+  function pointLabel(p) {
+    return NAMES[p.name] || ENS[p.name] || "";
+  }
+
+  function renderPoints(list, z) {
+    var frag = [];
+    list.forEach(function (p) {
+      var mk = L.marker([p.lat, p.lng], {
+        icon: makeIcon(p, z),
+        riseOnHover: true,
+        keyboard: false,
+        title: pointLabel(p),
+      });
+      mk._pid = p.id;
+      mk.on("click", function () { openDetail(p); });
+      frag.push(mk);
+    });
+    frag.forEach(function (m) { layer.addLayer(m); });
+  }
+
+  function renderClusters(list, z) {
+    // 屏幕像素网格聚合：缩放越小，格子越大，簇越少越集中
+    var cell = z <= 3 ? 92 : (z <= 5 ? 74 : 62);
+    var buckets = Object.create(null);
+
+    list.forEach(function (p) {
+      var pt = map.latLngToContainerPoint([p.lat, p.lng]);
+      var gx = Math.floor(pt.x / cell), gy = Math.floor(pt.y / cell);
+      var key = gx + "," + gy;
+      (buckets[key] || (buckets[key] = [])).push(p);
+    });
+
+    Object.keys(buckets).forEach(function (key) {
+      var arr = buckets[key];
+      if (arr.length === 1) {
+        var p = arr[0];
+        var mk = L.marker([p.lat, p.lng], { icon: makeIcon(p, z), keyboard: false, title: pointLabel(p) });
+        mk.on("click", function () { openDetail(p); });
+        layer.addLayer(mk);
+        return;
+      }
+      var lat = 0, lng = 0;
+      arr.forEach(function (q) { lat += q.lat; lng += q.lng; });
+      lat /= arr.length; lng /= arr.length;
+
+      // 簇内主色：取最高频的分类色
+      var tally = {};
+      arr.forEach(function (q) { tally[q.cat] = (tally[q.cat] || 0) + 1; });
+      var topCat = +Object.keys(tally).sort(function (a, b) { return tally[b] - tally[a]; })[0];
+      var color = CATS[topCat].color;
+
+      var r = Math.min(34, 15 + Math.sqrt(arr.length) * 2.6);
+      var icon = L.divIcon({
+        className: "",
+        html: '<div class="cluster" style="width:' + r + 'px;height:' + r + 'px;border-color:' + color +
+              ';color:' + color + '">' + (arr.length > 999 ? "999+" : arr.length) + "</div>",
+        iconSize: [r, r],
+        iconAnchor: [r / 2, r / 2],
+      });
+      var mk = L.marker([lat, lng], { icon: icon, keyboard: false });
+      mk.on("click", function () {
+        var nb = L.latLngBounds(arr.map(function (q) { return [q.lat, q.lng]; }));
+        if (nb.getNorthEast().equals(nb.getSouthWest())) { map.setView(nb.getCenter(), Math.min(8, map.getZoom() + 2)); }
+        else map.fitBounds(nb.pad(0.25), { maxZoom: 8 });
+      });
+      layer.addLayer(mk);
+    });
+  }
+
+  map.on("moveend", scheduleRender);
+  map.on("zoomend", scheduleRender);
+  requestAnimationFrame(scheduleRender);
+
+  /* ----------------------------------------------------------
+     5. 详情卡
+     ---------------------------------------------------------- */
+  var detailEl = document.getElementById("detail");
+  var cur = null;
+
+  function openDetail(p) {
+    cur = p;
+    var c = CATS[p.cat];
+    var zh = NAMES[p.name] || ENS[p.name];
+    var en = ENS[p.name];
+
+    document.getElementById("detailCat").textContent = c.name;
+    document.getElementById("detailDot").style.background = c.color;
+    document.getElementById("detailName").textContent = zh;
+    document.getElementById("detailEn").textContent = en && en !== zh ? en : "";
+    document.getElementById("detailCoord").textContent = p.lng.toFixed(1) + ", " + p.lat.toFixed(1);
+    document.getElementById("detailId").textContent = "#" + p.id;
+
+    var desc = p.desc >= 0 ? DESCS[p.desc] : "";
+    document.getElementById("detailDesc").textContent = desc;
+
+    // 属性标签：把原始数据里的技术字段翻译成玩家能用的话
+    var tags = [];
+    if (p.flags & 1) tags.push("空中型");
+    if (p.flags & 2) tags.push("需搬运");
+    if (p.flags & 4) tags.push("隐形");
+    var tagEl = document.getElementById("detailTags");
+    tagEl.innerHTML = "";
+    tags.forEach(function (t) {
+      var s = document.createElement("span");
+      s.textContent = t;
+      if (t === "需搬运") s.className = "warn";
+      tagEl.appendChild(s);
+    });
+
+    setCollectUI(collected.has(p.id));
+    drawShot(p, c.color);
+
+    detailEl.hidden = false;
+
+    // 把地图中心挪到标记，留出详情卡的空间
