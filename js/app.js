@@ -717,3 +717,363 @@
     detailEl.hidden = false;
 
     // 把地图中心挪到标记，留出详情卡的空间
+    var isMobile = window.matchMedia("(max-width: 900px)").matches;
+    var offsetX = isMobile ? 0 : 190;
+    var offsetY = isMobile ? 90 : 0;
+    var target = map.project([p.lat, p.lng], Math.max(map.getZoom(), 6));
+    target = target.add(L.point(offsetX, offsetY));
+    map.setView(map.unproject(target, Math.max(map.getZoom(), 6)), Math.max(map.getZoom(), 6), { animate: true });
+  }
+
+  /** 敌人（怪物）用「击杀」措辞，其它点仍是「收集」；两者共用同一份 collected 记录 */
+  function isEnemyPoint(p) {
+    return !!(p && ENEMY_IDS.has(p.id));
+  }
+
+  function setCollectUI(isDone) {
+    var btn = document.getElementById("btnCollect");
+    var label = document.getElementById("collectLabel");
+    var enemy = isEnemyPoint(cur);
+    btn.classList.toggle("done", isDone);
+    label.textContent = enemy
+      ? (isDone ? "已击杀 · 点击取消" : "标记为已击杀")
+      : (isDone ? "已收集 · 点击取消" : "标记为已收集");
+  }
+
+  document.getElementById("btnCollect").addEventListener("click", function () {
+    if (!cur) return;
+    var enemy = isEnemyPoint(cur);
+    var name = NAMES[cur.name] || ENS[cur.name] || "";
+    if (collected.has(cur.id)) {
+      collected.delete(cur.id);
+      toast(enemy ? "已取消击杀" : "已取消收集");
+    } else {
+      collected.add(cur.id);
+      toast((enemy ? "已击杀：" : "已记录：") + name);
+    }
+    persist();
+    setCollectUI(collected.has(cur.id));
+    scheduleRender();
+    updateBloodMoonUI();
+  });
+
+  document.getElementById("detailClose").addEventListener("click", function () {
+    detailEl.hidden = true;
+    cur = null;
+  });
+
+  /* 位置缩略图：直接从本地瓦片裁切，无需额外图片资源 */
+  var shotCache = {};
+  var SHOT_Z = 6;            // 用第 6 层：视野够大，能看清「这是哪片区域」
+  var SHOT_TS = 256;
+
+  function drawShot(p, color) {
+    var cv = document.getElementById("shotCanvas");
+    var ctx = cv.getContext("2d");
+
+    // 按容器实际尺寸 × 屏幕像素比渲染，避免拉伸和模糊
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cw = cv.clientWidth || 346;
+    var ch = cv.clientHeight || 152;
+    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
+      cv.width = Math.round(cw * dpr);
+      cv.height = Math.round(ch * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var W = cw, H = ch;
+
+    var scale = Math.pow(2, SHOT_Z);
+    var px = p.lng * scale;      // 该点在第 N 层的像素坐标
+    var py = -p.lat * scale;
+    var ts = SHOT_TS;
+
+    var cx = Math.floor(px / ts), cy = Math.floor(py / ts);
+    var need = [];
+    for (var dx = -2; dx <= 2; dx++) {
+      for (var dy = -2; dy <= 2; dy++) need.push([cx + dx, cy + dy]);
+    }
+
+    var raf = null;
+    function paint() {
+      if (raf) return;
+      raf = requestAnimationFrame(function () {
+        raf = null;
+        ctx.fillStyle = "#05070a";
+        ctx.fillRect(0, 0, W, H);
+
+        need.forEach(function (t) {
+          var img = shotCache[t[0] + "_" + t[1]];
+          if (!img || !img.complete || !img.naturalWidth) return;
+          ctx.drawImage(img, t[0] * ts - px + W / 2, t[1] * ts - py + H / 2, ts, ts);
+        });
+
+        // 中心微光，指向标记所在位置
+        var g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, 72);
+        g.addColorStop(0, hexA(color, 0.12));
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // 边缘压暗，收拢视线
+        var v = ctx.createRadialGradient(W / 2, H / 2, W * 0.3, W / 2, H / 2, W * 0.68);
+        v.addColorStop(0, "rgba(5,7,10,0)");
+        v.addColorStop(1, "rgba(5,7,10,0.42)");
+        ctx.fillStyle = v;
+        ctx.fillRect(0, 0, W, H);
+      });
+    }
+
+    need.forEach(function (t) {
+      var key = t[0] + "_" + t[1];
+      var cached = shotCache[key];
+      if (cached) { if (cached.complete && cached.naturalWidth) paint(); return; }
+
+      var img = new Image();
+      img.onload = paint;
+      img.onerror = function () {
+        if (img.dataset.fb) return;         // 线上也失败就放弃这张
+        img.dataset.fb = "1";
+        img.src = TILE_ONLINE.replace("{z}", SHOT_Z).replace("{x}", t[0]).replace("{y}", t[1]);
+      };
+      img.src = TILE_LOCAL.replace("{z}", SHOT_Z).replace("{x}", t[0]).replace("{y}", t[1]);
+      shotCache[key] = img;
+    });
+
+    paint();
+    document.getElementById("shotTag").textContent = "位置预览 · 缩放 " + SHOT_Z + " 级";
+  }
+
+  function hexA(hex, a) {
+    var h = hex.replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+  }
+
+  /* ----------------------------------------------------------
+     6. 搜索
+     ---------------------------------------------------------- */
+  var qEl = document.getElementById("q");
+  var resEl = document.getElementById("results");
+  var searchIdx = buildSearchIndex();
+  var activeRes = -1;
+
+  function buildSearchIndex() {
+    var idx = [];
+    var seen = Object.create(null);
+    MARKERS.forEach(function (m) {
+      var key = m[1] + "|" + m[2] + "|" + m[3].toFixed(1) + "|" + m[4].toFixed(1);
+      if (seen[key]) return;
+      seen[key] = 1;
+      idx.push({ cat: m[1], name: m[2], lat: m[4], lng: m[3], id: m[0], desc: m[5], flags: m[6] });
+    });
+    return idx;
+  }
+
+  function search(q) {
+    q = q.trim().toLowerCase();
+    if (!q) return [];
+    var out = [];
+    for (var i = 0; i < searchIdx.length; i++) {
+      var it = searchIdx[i];
+      var zh = (NAMES[it.name] || "").toLowerCase();
+      var en = (ENS[it.name] || "").toLowerCase();
+      var score = -1;
+      if (zh === q || en === q) score = 100;
+      else if (zh.indexOf(q) === 0 || en.indexOf(q) === 0) score = 80;
+      else if (zh.indexOf(q) > -1 || en.indexOf(q) > -1) score = 50;
+      if (score > 0) out.push({ it: it, s: score });
+    }
+    out.sort(function (a, b) { return b.s - a.s || a.it.name - b.it.name; });
+    return out.slice(0, 40).map(function (x) { return x.it; });
+  }
+
+  function renderResults(list, q) {
+    if (!list.length) {
+      resEl.innerHTML = '<div class="res-empty">没有匹配「' + escapeHtml(q) + '」的标记</div>';
+      resEl.hidden = false;
+      return;
+    }
+    var html = list.map(function (it, i) {
+      var c = CATS[it.cat];
+      return '<div class="res-item" data-i="' + i + '">' +
+        '<span class="ri-ico" style="--mk:' + c.color + '">' + iconSvg(c.icon) + "</span>" +
+        '<span class="ri-zh">' + escapeHtml(NAMES[it.name] || ENS[it.name]) + "</span>" +
+        '<span class="ri-en">' + escapeHtml(c.name) + "</span></div>";
+    }).join("");
+    resEl.innerHTML = html;
+    resEl.hidden = false;
+    resEl._list = list;
+    activeRes = -1;
+  }
+
+  qEl.addEventListener("input", function () {
+    var v = qEl.value;
+    if (!v.trim()) { resEl.hidden = true; return; }
+    renderResults(search(v), v);
+  });
+
+  qEl.addEventListener("keydown", function (e) {
+    var items = resEl.querySelectorAll(".res-item");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!items.length) return;
+      activeRes = e.key === "ArrowDown"
+        ? Math.min(items.length - 1, activeRes + 1)
+        : Math.max(0, activeRes - 1);
+      items.forEach(function (n, i) { n.classList.toggle("active", i === activeRes); });
+      items[activeRes].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      if (activeRes >= 0 && items[activeRes]) items[activeRes].click();
+    } else if (e.key === "Escape") {
+      resEl.hidden = true; qEl.blur();
+    }
+  });
+
+  resEl.addEventListener("click", function (e) {
+    var row = e.target.closest(".res-item");
+    if (!row) return;
+    var it = resEl._list[+row.dataset.i];
+    resEl.hidden = true;
+    qEl.value = NAMES[it.name] || ENS[it.name];
+    qEl.blur();
+    // 确保所属分类已开启
+    var chain = [], c = it.cat;
+    while (c !== null && c !== undefined) { chain.push(c); c = CATS[c].parent; }
+    chain.forEach(function (i) { shown[i] = true; });
+    syncCheckUI();
+    map.setView([it.lat, it.lng], 7, { animate: true });
+    setTimeout(function () { openDetail(it); }, 260);
+  });
+
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest(".search-wrap")) resEl.hidden = true;
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && document.activeElement !== qEl) {
+      e.preventDefault(); qEl.focus();
+    }
+  });
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* ----------------------------------------------------------
+     7. 进度 / 顶栏交互
+     ---------------------------------------------------------- */
+  function updateProgress() {
+    var total = 0, done = 0;
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      if (!catVisible(p.cat)) continue;
+      total++;
+      if (collected.has(p.id)) done++;
+    }
+    document.getElementById("doneCount").textContent = done;
+    document.getElementById("totalCount").textContent = total;
+    document.getElementById("progressFill").style.width = total ? (done / total * 100) + "%" : "0";
+  }
+
+  document.getElementById("allOn").addEventListener("click", function () {
+    shown = shown.map(function () { return true; });
+    syncCheckUI(); scheduleRender();
+  });
+  document.getElementById("allOff").addEventListener("click", function () {
+    shown = shown.map(function () { return false; });
+    syncCheckUI(); scheduleRender();
+  });
+  document.getElementById("btnFit").addEventListener("click", function () {
+    map.fitBounds(bounds, { padding: [10, 10] });
+  });
+
+  var btnDone = document.getElementById("btnDone");
+  btnDone.classList.add("on");
+  btnDone.addEventListener("click", function () {
+    showCollected = !showCollected;
+    btnDone.classList.toggle("on", showCollected);
+    scheduleRender();
+  });
+
+  document.getElementById("btnReset").addEventListener("click", function () {
+    if (!collected.size) { toast("还没有收集记录"); return; }
+    if (!confirm("确定清空全部 " + collected.size + " 条收集记录？此操作不可撤销。")) return;
+    collected.clear(); persist(); scheduleRender(); updateBloodMoonUI(); toast("收集记录已清空");
+  });
+
+  /* 血月：只清敌人标记，装备 / 物品的收集记录不动。
+     借游戏里血月让敌人复活的设定，反向用于「重置击杀记录」。 */
+  if (btnBloodMoon) {
+    btnBloodMoon.addEventListener("click", function () {
+      var n = enemyMarkCount();
+      if (!n) { toast("还没有敌人标记"); return; }
+      if (!confirm("血月升起：将清除全部 " + n + " 条敌人标记，装备与物品的记录不受影响。此操作不可撤销。")) return;
+      var drop = [];
+      collected.forEach(function (id) { if (ENEMY_IDS.has(id)) drop.push(id); });
+      drop.forEach(function (id) { collected.delete(id); });
+      persist();
+      // 详情卡若正开着且当前点是敌人，按钮要跟着变回未收集
+      if (cur && ENEMY_IDS.has(cur.id)) setCollectUI(false);
+      scheduleRender();
+      updateBloodMoonUI();
+      toast("血月已清除 " + drop.length + " 条敌人标记");
+    });
+  }
+
+  /* 移动端抽屉 */
+  var panelEl = document.getElementById("panel");
+  document.getElementById("btnPanel").addEventListener("click", function (e) {
+    e.stopPropagation();
+    panelEl.classList.toggle("open");
+  });
+  map.on("click", function () { panelEl.classList.remove("open"); });
+
+  /* ----------------------------------------------------------
+     8. 启动
+     ---------------------------------------------------------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 1900);
+  }
+
+  buildTree();
+  syncCheckUI();
+  updateBloodMoonUI();
+  scheduleRender();
+
+  /* 支持带参打开：?z=7&x=112&y=-159&id=30345&q=神庙（可分享具体点位或检索词）
+     x/y 的视口设置在上面那一帧的 rAF 里做（urlView），这里只处理检索词与点位详情。 */
+  (function applyUrlParams() {
+    var q = new URLSearchParams(location.search);
+    var z = parseFloat(q.get("z"));
+    var id = parseInt(q.get("id"), 10);
+    var kw = q.get("q");
+
+    if (kw) {
+      qEl.value = kw;
+      renderResults(search(kw), kw);
+    }
+
+    if (id) {
+      var hit = points.filter(function (p) { return p.id === id; })[0];
+      if (hit) {
+        var chain = [], c = hit.cat;
+        while (c !== null && c !== undefined) { chain.push(c); c = CATS[c].parent; }
+        chain.forEach(function (i) { shown[i] = true; });
+        syncCheckUI();
+        map.setView([hit.lat, hit.lng], z || 7);
+        setTimeout(function () { openDetail(hit); }, 320);
+        return;
+      }
+    }
+  })();
+
+  window.__map = map;   // 便于调试
+})();
