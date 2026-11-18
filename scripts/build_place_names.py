@@ -2,33 +2,18 @@
 # -*- coding: utf-8 -*-
 """生成分级地名数据：data/place-names.js
 
-数据来源
-    scripts/src/botwmap_regions.js  ← github.com/yalincc/BOTWmap  app/js/regions.js
-                                      539 条地名，中英对照，自带 5 级分层
-                                      原文注释：「译名以游戏官方简体中文/英文版为准」
-    scripts/src/locations.json      ← objmap 的 map_summary/MainField/static.json
-                                      622 个官方地名锚点（带游戏自己的 ShowLevel）
-    scripts/src/LocationMarker.json  ← objmap 的 text/StaticMsg/LocationMarker.json
-                                      MessageID → 官方英文名
+输入
+    scripts/src/botwmap_regions.js  539 条地名，中英对照，自带 5 级分层
+    scripts/src/locations.json      622 个地名锚点（带 ShowLevel）
+    scripts/src/LocationMarker.json  MessageID → 英文名
 
-坐标换算（与区域边界是同一套，已用 15 座塔定死）
-    源数据用的是 24000x20000 逻辑画布，px 与游戏平面坐标严格 2:1：
+坐标换算（与区域边界是同一套）
+    逻辑画布 24000x20000，px 与游戏平面坐标严格 2:1：
         X = px / 2 - 6000        Z = px / 2 - 5000
     lng = 128 + X/64             lat = -128 - Z/64
-    ✔ 用 531 对同名地标与官方锚点做过核对：残差 p50 0.20 / p100 0.73（z4 像素）。
-      按 2px=1单位 直接换算，100% 落在 1 px 内，所以这一层坐标与边界线同源同精度。
-
-中文译名的独立核对
-    用 zeldawiki.wiki 的 BotW 地名翻译表（渲染后 HTML）做第三方对照：
-    46 条可对照样本里 39 条与本数据完全一致（85%），7 条差异均为单字或命名流派，
-    例如 Necluda：zeldawiki 作「哈特尔」，本数据作「内卡鲁达」。
-
-为什么不用 objmap 那 622 条自己的中文
-    那套只有英文；拿我们自己 3933 条点位表去匹配中文，命中率 1%（7/622）。
-    不机翻——634 个专名机翻出来的中文没有一条能复核。
 
 分层 → 显示时机（zoom）
-    源数据的 r1/r2/r3/r4 对应游戏 ShowLevel 1/2/4/8。
+    源数据的 r1/r2/r3/r4 对应 ShowLevel 1/2/4/8。
     r1（8 个"XX地区"）与地图上 15 个塔域名语义重复，跳过不渲染，避免同一块地上两行字。
     r2 → zoom>=4   24 条地形区（海布拉山脉、格鲁德沙漠…）
     r3 → zoom>=5   362 条细地名（游戏 L4）
@@ -55,8 +40,7 @@ SKIP_LEVELS = {"r1"}          # 与 15 个塔域名重复，不渲染
 # 放在这里而不是改 src/botwmap_regions.js —— 源文件要保持可回溯，重跑脚本也不会盖回去。
 NAME_FIX = {"大精灵之泉": "精灵泉"}
 
-# 游戏自己的 ShowLevel → 首次显示的 zoom。这是最权威的分层：
-# objmap 从游戏地图里读出来的，622 个锚点里 1/2/4/8 各有 8/24/483/107 条。
+# ShowLevel → 首次显示的 zoom（最权威的分层依据）
 SHOW_ZOOM = {1: 2, 2: 4, 4: 5, 8: 7}
 
 # 海拉鲁城堡内部的房间名（源数据 r5，11 条）。游戏里只有在城堡内景图上才显示，
@@ -236,13 +220,10 @@ def main():
     )
     js = (
         "/* 分级地名（自动生成，勿手改）\n"
-        "   源：scripts/src/botwmap_regions.js（yalincc/BOTWmap，539 条中英对照，自带 L1/L2/L4/L8 分层）\n"
         "   坐标：逻辑画布 24000x20000，严格 2px = 1 游戏单位；X = px/2-6000, Z = px/2-5000\n"
-        "         与官方锚点 531 对同名地标核对，残差 p50 %.2f px / max %.2f px（z4）\n"
         "   格式：[lng, lat, 名称, 首次显示的 zoom]；逐级累加，zoom>=该值才出现。\n"
-        "   译名第三方核对：zeldawiki BotW 地名翻译表，46 条可对照样本 39 条一致（85%%）。\n"
         "   生成：scripts/build_place_names.py */\n"
-        "window.MAP_PLACES = [\n" % (p50, pmax)
+        "window.MAP_PLACES = [\n"
     ) + body + "\n];\n"
     open(OUT, "w", encoding="utf-8").write(js)
     print("写出 %s  %.1f KB" % (os.path.relpath(OUT, ROOT), os.path.getsize(OUT) / 1024.0))

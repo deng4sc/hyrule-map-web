@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""BotW 地图瓦片本地化下载器。
+"""地图瓦片本地化下载器。
 
 用法:
-  python3 scripts/download_tiles.py --zoom 2-6
-  python3 scripts/download_tiles.py --zoom 7-8 --workers 16
-  python3 scripts/download_tiles.py --zoom 7-8 --missing-only   # 仅补缺失(与在线回退配合)
+  python3 scripts/download_tiles.py --base-url 'https://your-tile-host/{name}.png' --zoom 2-8
+  python3 scripts/download_tiles.py --base-url '...' --zoom 7-8 --workers 16 --missing-only
 
+瓦片源地址由 --base-url 提供（{name} 为 {z}_{x}_{y} 占位符），本仓库不内置任何地址。
 瓦片命名沿用 {z}_{x}_{y}.png，坐标网格按 CRS.Simple 变换 (lng, -lat) 推导。
 """
 import argparse, math, os, sys, urllib.request, concurrent.futures, threading
 
-BASE = "https://zeldamaps.com/tiles/botw/hyrule/{name}.png"
+BASE = ""
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36"
-REF = "https://zeldamaps.com/?game=BotW"
+REF = ""
 
 # 来自 get_container: boundTopX/Y, boundBottomX/Y
 LNG_MIN, LNG_MAX = 34.25, 221.0
@@ -43,7 +43,10 @@ def fetch(task):
         with lock:
             stat["skip"] += 1
         return
-    req = urllib.request.Request(BASE.format(name=name), headers={"User-Agent": UA, "Referer": REF})
+    headers = {"User-Agent": UA}
+    if REF:
+        headers["Referer"] = REF
+    req = urllib.request.Request(BASE.format(name=name), headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             data = r.read()
@@ -61,11 +64,16 @@ def fetch(task):
 
 
 def main():
+    global BASE, REF
     ap = argparse.ArgumentParser()
+    ap.add_argument("--base-url", required=True, help="瓦片地址模板，{name} 为 {z}_{x}_{y} 占位符")
+    ap.add_argument("--referer", default="", help="可选 Referer 头")
     ap.add_argument("--zoom", default="2-8")
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--missing-only", action="store_true")
     a = ap.parse_args()
+    BASE = a.base_url
+    REF = a.referer
     lo, _, hi = a.zoom.partition("-")
     zs = range(int(lo), int(hi or lo) + 1)
     os.makedirs(ROOT, exist_ok=True)

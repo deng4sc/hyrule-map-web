@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把 zeldamaps 的原始数据整理成本地站点使用的紧凑数据集。
+"""把本地标记数据整理成站点使用的紧凑数据集。
 
 输出 data/map-data.json：
 {
@@ -106,8 +106,7 @@ for d in (SHRINES, TOWERS, STABLES, PLACES, QUESTS, MEMORIES, BOOKS, MISC,
           WEAPONS, BOWS, SHIELDS, RODS, ARMOR, MATERIALS, RUPEES, ARROWS, ENEMIES):
     NAME_ZH.update(d)
 
-# 官方简中译名优先于手写音译。来源：本地游戏语言包
-# （Pack/Bootup.pack = Msg_CNzh，Pack/Bootup_TWzh.pack = Msg_USen），
+# 译名优先采用对照表，其次才是手写音译。
 # 由 scripts/build_official_names.py 生成 data/official-zh.json。
 _OFFICIAL = os.path.join(ROOT, "data", "official-zh.json")
 if os.path.exists(_OFFICIAL):
@@ -257,8 +256,6 @@ def main():
         ],
         "center": [float(raw_cont[0]["centerY"]), float(raw_cont[0]["centerX"])],
         "bgColor": raw_cont[0]["bgColor"],
-        "copyright": raw_map[0]["mapCopyright"],
-        "mapper": re.sub(r"<[^>]+>", "", sub["mapMapper"]),
     }
 
     out = {

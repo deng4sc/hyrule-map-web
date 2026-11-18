@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""botw_text.py —— 从本地 BotW 语言包提取 msbt 文本（中文）
+"""botw_text.py —— 读取 msbt 文本（中文）的工具
 
 用法:
   python3 scripts/botw_text.py dump <msbt路径>       # 打印该 msbt 的 label -> 文本

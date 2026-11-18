@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""build_official_names.py —— 从本地游戏语言包生成「英文 → 简体官方译名」对照表
+"""生成「英文 → 简体译名」对照表。
 
-数据来源（全部来自 /Applications/Breath of the Wild.app 的 romfs）：
-  Pack/Bootup.pack       → Message/Msg_CNzh.product.ssarc（简体中文）
-  Pack/Bootup_TWzh.pack  → Message/Msg_USen.product.ssarc（英文）
-注意：本 romfs 是重打包的，索引里的 Pack 名与内容不完全对应，实测对应关系见 PACKS。
-
-输出 data/official-zh.json：{"英文名": "官方简中名"}
+从指定的语言包路径读取中英文文本，按 label 对齐后输出 data/official-zh.json。
 """
 import json
 import os
@@ -53,7 +48,7 @@ def main():
         if not zh_name:
             continue
         # Dungeon.msbt 里的神庙名不带 "Shrine"/"神庙"，补齐标准写法，
-        # 以便与 zeldamaps 的 "Kihiro Moh Shrine" 这类英文名对齐
+        # 以便与 "Kihiro Moh Shrine" 这类英文名对齐
         if re.match(r"^Dungeon\d+_master$", label):
             if not en_name.endswith(" Shrine"):
                 en_name += " Shrine"

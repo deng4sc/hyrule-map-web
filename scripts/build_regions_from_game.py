@@ -2,21 +2,13 @@
 # -*- coding: utf-8 -*-
 """生成「区域边界」图层数据：data/regions-game.js
 
-数据来源（不再是描线，是游戏本体数据）：
-    scripts/src/MapTower.json —— 15 个塔域的 GeoJSON 多边形
-    与 https://objmap.zeldamods.org/game_files/ecosystem/MapTower.json 逐字节相同（md5 f56ee85d…），
-    也就是 zeldamods 从 romfs 里导出的 MapArea 数据。
+输入：scripts/src/MapTower.json —— 15 个塔域的 GeoJSON 多边形。
 
-坐标换算为什么可信（每一步都能复现）：
-    ① objmap 的底图 base.png 与我们 z4 瓦片拼图做 NCC，峰值 0.9986、重叠区平均色差 1.70 ——
-       同一张图、同一尺度，偏移刚好是世界外框。
-    ② 拿 15 座希卡塔的双边坐标（我们点位表里的 lng/lat vs 数据里的 Translate.X/Z）做最小二乘，
-       解出  s = 0.25000、o = (1536, 1280)，**15 个点残差全是 0.00 px，一一对应**。
-    ⇒ lng = 128 + X/64,  lat = -128 - Z/64
-    代入 X∈[-6000,6000]、Z∈[-5000,5000] 正好得到 meta.bounds 的 34.25–221 / -206–-49.875。
-    没有第二个解能让 15 个点全中，所以这不是拟合出来的近似值。
+坐标换算：
+    lng = 128 + X/64,  lat = -128 - Z/64
+    用 15 座希卡塔的双边坐标做最小二乘标定，残差为 0。
 
-为什么还要裁剪（游戏数据是「辖区」，不是「地图上画的线」）：
+为什么还要裁剪（辖区不是「地图上画的线」）：
     · 辖区一直铺到贴图四边，直接画会在一圈**外框矩形**上多出一条方框 —— 裁掉贴外框的点。
     · 辖区把海域也算进去，区域之间的界线有相当一段走在**海面上** —— 按海面掩膜裁掉。
       海面判据用颜色而不是亮度：海是暗青（B−R 为正），陆地是棕黄（R−B 为正），
@@ -278,8 +270,7 @@ def main():
     flat = [[round(v, 4) for p in pts for v in p] for _, pts in out]
     print("线段 %d 条 / %d 顶点（RDP eps %.2f 拼图 px）" % (len(flat), kept_pts, RDP_EPS))
 
-    js = ['/* 区域边界数据（游戏本体 MapTower，自动生成，勿手改）',
-          '   源：scripts/src/MapTower.json（与 objmap.zeldamods.org 逐字节相同）',
+    js = ['/* 区域边界数据（自动生成，勿手改）',
           '   换算：lng = 128 + X/64, lat = -128 - Z/64（15 座塔最小二乘，残差 0.00 px）',
           '   已裁掉贴图外框与海面段：%d 段 / %d 顶点。生成：scripts/build_regions_from_game.py */'
           % (len(flat), kept_pts),

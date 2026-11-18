@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-botw_romfs.py —— 从本地 BotW 安装目录读取 romfs 资源的工具集
+botw_romfs.py —— 读取 romfs 资源的工具集
 
 用法:
   python3 scripts/botw_romfs.py index                      # 列出索引统计
@@ -13,7 +13,7 @@ botw_romfs.py —— 从本地 BotW 安装目录读取 romfs 资源的工具集
   runtime-index.bin: magic "TOTKRFS1" + u64 count + u64 strtab_off
                      随后 24 字节记录 {u32 nameOff, u32 nameLen, u64 dataOff, u64 size}
                      nameOff 相对 strtab_off（strtab_off 实测 0xF08B8，记录起点 0x28）
-  romfs.bin        : dataOff 为文件绝对偏移；多数资源以 Nintendo Yaz0 压缩
+  romfs.bin        : dataOff 为文件绝对偏移；多数资源以 Yaz0 压缩
 """
 import json
 import os
