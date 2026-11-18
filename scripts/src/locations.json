@@ -1,6 +1,4 @@
 {
-"source": "https://objmap.zeldamods.org/game_files/map_summary/MainField/static.json",
-"note": "游戏地图上的地名锚点：MessageID 查 LocationMarker.json，ShowLevel 是游戏自己的显示层级（1/2/4/8）",
 "locations": [
 {
 "id": "AagetoMt",

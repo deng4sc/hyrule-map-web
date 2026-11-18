@@ -1,9 +1,6 @@
 /* 分级地名（自动生成，勿手改）
-   源：scripts/src/botwmap_regions.js（yalincc/BOTWmap，539 条中英对照，自带 L1/L2/L4/L8 分层）
    坐标：逻辑画布 24000x20000，严格 2px = 1 游戏单位；X = px/2-6000, Z = px/2-5000
-         与官方锚点 531 对同名地标核对，残差 p50 0.20 px / max 0.73 px（z4）
    格式：[lng, lat, 名称, 首次显示的 zoom]；逐级累加，zoom>=该值才出现。
-   译名第三方核对：zeldawiki BotW 地名翻译表，46 条可对照样本 39 条一致（85%）。
    生成：scripts/build_place_names.py */
 window.MAP_PLACES = [
   [169.867, -167.18, "东内卡鲁达", 4],

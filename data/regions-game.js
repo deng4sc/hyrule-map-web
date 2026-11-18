@@ -1,5 +1,4 @@
-/* 区域边界数据（游戏本体 MapTower，自动生成，勿手改）
-   源：scripts/src/MapTower.json（与 objmap.zeldamods.org 逐字节相同）
+/* 区域边界数据（自动生成，勿手改）
    换算：lng = 128 + X/64, lat = -128 - Z/64（15 座塔最小二乘，残差 0.00 px）
    已裁掉贴图外框与海面段：15 段 / 7750 顶点。生成：scripts/build_regions_from_game.py */
 window.MAP_REGIONS_GAME = [
