@@ -1,6 +1,6 @@
 /* ============================================================
    《塞尔达旷野之息》互动地图
-   纯前端、零联网依赖（瓦片本地优先，缺失时回退源站）
+   纯前端、零联网依赖，瓦片本地优先（在线源可选，需自行配置）
    ============================================================ */
 (function () {
   "use strict";
@@ -47,7 +47,7 @@
   }
 
   var TILE_LOCAL  = META.tileURL ? "tiles/" + META.tileURL + "/{z}_{x}_{y}." + META.tileExt : "";
-  var TILE_ONLINE = "https://zeldamaps.com/tiles/" + META.tileURL + "/{z}_{x}_{y}." + META.tileExt;
+  var TILE_ONLINE = window.MAP_TILE_ONLINE || "";
   var STORE_KEY   = "botw-map-collected-v1";
   var VISIBLE_LIMIT = 700;   // 超过该数量改用聚合渲染
 
@@ -181,23 +181,24 @@
   });
   new FitControl().addTo(map);
 
-  /* 本地瓦片优先，缺失自动回退到源站 */
+  /* 本地瓦片；如配置了在线源模板，缺失时自动回退 */
   var Tiles = L.TileLayer.extend({
     createTile: function (coords, done) {
       var tile = document.createElement("img");
       tile.alt = "";
       tile.setAttribute("role", "presentation");
 
-      var local = L.Util.template(TILE_LOCAL, { z: coords.z, x: coords.x, y: coords.y });
-      var online = L.Util.template(TILE_ONLINE, { z: coords.z, x: coords.x, y: coords.y });
+      if (!TILE_LOCAL && !TILE_ONLINE) { done(new Error("no tile source"), tile); return tile; }
+      var local = TILE_LOCAL ? L.Util.template(TILE_LOCAL, { z: coords.z, x: coords.x, y: coords.y }) : "";
+      var online = TILE_ONLINE ? L.Util.template(TILE_ONLINE, { z: coords.z, x: coords.x, y: coords.y }) : "";
 
       tile.onload = function () { done(null, tile); };
       tile.onerror = function () {
-        if (tile.dataset.fb) { done(new Error("tile missing"), tile); return; }
+        if (!online || tile.dataset.fb) { done(new Error("tile missing"), tile); return; }
         tile.dataset.fb = "1";
-        tile.src = online;   // 本地还没下到这一张，先用线上顶
+        tile.src = online;
       };
-      tile.src = local;
+      tile.src = local || online;
       return tile;
     },
   });
@@ -221,9 +222,9 @@
      先铺一层深色描边、再压红线，浅色地形上也看得清。
      ---------------------------------------------------------- */
   /* 两套边界可以随时比对，用地址栏参数切：
-       （默认）borders=game —— 游戏本体 MapTower 的 15 个塔域多边形（data/regions-game.js）
-       ?borders=fine       —— 从参照图白线逐像素矢量化得到的细分界线（data/regions.js）
-     默认给数据版：它由游戏坐标直接算出，没有描线带来的抖动与断口，也能逐点复核。 */
+       （默认）borders=game —— 15 个塔域多边形（data/regions-game.js）
+       ?borders=fine       —— 细分界线（data/regions.js）
+     默认给数据版：坐标直接算出，没有描线带来的抖动与断口。 */
   var BORDER_SRC = (/[?&]borders=(game|fine)/.exec(location.search) || [])[1] || "game";
   var SRC_LINES = BORDER_SRC === "game" ? (window.MAP_REGIONS_GAME || []) : (window.MAP_REGIONS || []);
   var SRC_LABELS = BORDER_SRC === "game"
@@ -294,7 +295,7 @@
      分级地名：随放大逐级出现
      data/place-names.js 里每条是 [lng, lat, 名称, 首次显示的 zoom]。
      层级取自游戏地图自己的 ShowLevel（1/2/4/8 → zoom 2/4/5/7），
-     不是按字数或面积拍的；objmap 的 622 个锚点里 1/2/4/8 各 8/24/483/107 条。
+     按地图自身的层级标记分级，不是按字数或面积拍的。
      ShowLevel=1 的那 8 个「XX地区」不渲染 —— 它们和上面 15 个塔域名说的是同一块地，
      同一块地画两行字只会互相压住。
      ---------------------------------------------------------- */
@@ -523,7 +524,7 @@
 
       /* 父项的勾选框表示「这一组子项」：
          全开 = 实心勾，部分开启 = 横线，全关 = 空框。
-         只统计有标记点的子项 —— 空分类（源站没数据）不该把父项拖成半选。
+         只统计有标记点的子项 —— 空分类不该把父项拖成半选。
          父项自己若有直属标记点，单独由 shown[i] 控制，不参与勾选语义。 */
       var kids = catChildren[i].filter(function (k) { return catTotal[k] > 0; });
       var selfOn = !!shown[i];
