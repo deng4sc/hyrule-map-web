@@ -2,9 +2,6 @@
 .DS_Store
 **/.DS_Store
 
-# 地图瓦片（体积较大，不纳入版本管理；下载地址自行提供给下载脚本）
-tiles/
-
 # Python 缓存
 __pycache__/
 *.py[cod]
