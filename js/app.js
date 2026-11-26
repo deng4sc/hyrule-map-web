@@ -90,13 +90,45 @@
   })();
 
   /* ----------------------------------------------------------
-     1. 收集状态
+     1. 收集口径：只有「装备」「物品」「敌人」三棵子树下的点能打标。
+     地点、神庙、兴趣点是信息点 —— 详情卡只给坐标，进度也不把它们算进分母。
+     以前分母把 3938 个点全算上，进度条基本填不满；现在分母是 3446 个可打标点。
+     根节点按名字解析，不写死下标（分类表改过好几版）。
+     ---------------------------------------------------------- */
+  var COLLECT_ROOT_NAMES = ["装备", "物品", "敌人"];
+  var ROOT_BY_NAME = {};
+  CATS.forEach(function (c, i) {
+    if (c.parent === null || c.parent === undefined) ROOT_BY_NAME[c.name] = i;
+  });
+
+  var COLLECT_ROOTS = [];
+  COLLECT_ROOT_NAMES.forEach(function (n) {
+    if (ROOT_BY_NAME[n] !== undefined) COLLECT_ROOTS.push(ROOT_BY_NAME[n]);
+  });
+
+  /** 分类 i 是否落在可打标子树里 */
+  function isCollectibleCat(i) {
+    var cur = i, guard = 0;
+    while (cur !== null && cur !== undefined && CATS[cur] && guard++ < 8) {
+      if (COLLECT_ROOTS.indexOf(cur) >= 0) return true;
+      cur = CATS[cur].parent;
+    }
+    return false;
+  }
+  var COLLECTIBLE = CATS.map(function (_, i) { return isCollectibleCat(i); });
+
+  /* ----------------------------------------------------------
+     2. 收集状态
      ---------------------------------------------------------- */
   var collected = new Set();
   try {
     var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
     if (Array.isArray(saved)) saved.forEach(function (id) { collected.add(id); });
   } catch (e) { /* 忽略损坏的存储 */ }
+
+  /* 旧版本的记录里可能存了神庙 / 地点这类信息点。
+     不做硬清洗：清掉等于替用户删数据，而且不可逆。这些记录留在本地存储里，
+     只是不再进进度分母、详情卡也改成就绪提示，需要时由用户自己清那一条。 */
 
   function persist() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(Array.from(collected))); } catch (e) {}
@@ -108,10 +140,7 @@
      只清敌人子树（ENEMY_IDS），装备 / 物品 / 神庙等记录一律不动。
      根按名字查，不写死下标；后代用上面算好的 catDescendants。
      ---------------------------------------------------------- */
-  var ENEMY_ROOT = -1;
-  CATS.forEach(function (c, i) {
-    if ((c.parent === null || c.parent === undefined) && c.name === "敌人") ENEMY_ROOT = i;
-  });
+  var ENEMY_ROOT = ROOT_BY_NAME["敌人"] !== undefined ? ROOT_BY_NAME["敌人"] : -1;
   var ENEMY_IDS = new Set();
   if (ENEMY_ROOT >= 0) {
     var enemyCats = new Set(catDescendants[ENEMY_ROOT]);
@@ -557,7 +586,11 @@
      ---------------------------------------------------------- */
   var layer = L.layerGroup().addTo(map);
   var renderTimer = null;
-  var showCollected = true;
+
+  /* 标记过滤：all 全部 / only 仅已标记 / uncollected 仅未标记。
+     两档不够用 —— 只有「隐藏已收集」时，收尾阶段想复核清过的点无路可走。 */
+  var collectFilter = "all";
+  var visibleCount = 0;      // 当前视野内（过滤后）的标记数，筛选状态条要用
 
   function scheduleRender() {
     if (renderTimer) return;
@@ -569,30 +602,44 @@
     var vb = map.getBounds().pad(0.12);
     var z = map.getZoom();
     var visible = [];
+    var selId = cur ? cur.id : 0;
+    var selPoint = null;
 
     for (var k = 0; k < points.length; k++) {
       var p = points[k];
+      /* 详情卡打开着的那个点单独画，不受分类 / 标记筛选 / 聚合的影响。
+         否则缩小到聚合层级时它会并进簇里，用户正看着介绍却找不到图标。 */
+      if (p.id === selId) { selPoint = p; continue; }
       if (p.lat < vb.getSouth() || p.lat > vb.getNorth()) continue;
       if (p.lng < vb.getWest()  || p.lng > vb.getEast())  continue;
       if (!catVisible(p.cat)) continue;
-      if (!showCollected && collected.has(p.id)) continue;
+      if (collectFilter === "only" && !collected.has(p.id)) continue;
+      if (collectFilter === "uncollected" && collected.has(p.id)) continue;
       visible.push(p);
     }
 
-    if (visible.length === 0) { updateProgress(); return; }
-
-    if (visible.length > VISIBLE_LIMIT) {
-      renderClusters(visible, z);
-    } else {
-      renderPoints(visible, z);
+    if (visible.length) {
+      if (visible.length > VISIBLE_LIMIT) {
+        renderClusters(visible, z);
+      } else {
+        renderPoints(visible, z);
+      }
     }
+    if (selPoint) renderSelected(selPoint, z);
+
+    var selInView = selPoint &&
+      selPoint.lat >= vb.getSouth() && selPoint.lat <= vb.getNorth() &&
+      selPoint.lng >= vb.getWest()  && selPoint.lng <= vb.getEast();
+    visibleCount = visible.length + (selInView ? 1 : 0);
+
     updateProgress();
+    updateFilterBar();
   }
 
-  function makeIcon(p, z) {
+  function makeIcon(p, z, selected) {
     var c = CATS[p.cat];
     var size = z >= 7 ? 30 : (z >= 5.5 ? 25 : 20);
-    var cls = "mk" + (collected.has(p.id) ? " done" : "");
+    var cls = "mk" + (collected.has(p.id) ? " done" : "") + (selected ? " sel" : "");
     return L.divIcon({
       className: "",
       html: '<span class="' + cls + '" style="--mk:' + c.color + ';width:' + size + 'px;height:' + size +
@@ -600,6 +647,18 @@
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2],
     });
+  }
+
+  /* 选中态：加一圈希卡蓝光晕，并单独画在最上层，和周围的聚合簇区分开 */
+  function renderSelected(p, z) {
+    var mk = L.marker([p.lat, p.lng], {
+      icon: makeIcon(p, z, true),
+      keyboard: false,
+      title: pointLabel(p),
+      zIndexOffset: 1200,
+    });
+    mk.on("click", function () { openDetail(p); });
+    layer.addLayer(mk);
   }
 
   /* 悬停提示：图标放大后仍然只能认出「是哪一类」，落在具体点位上要靠这个名字 */
@@ -716,6 +775,7 @@
     drawShot(p, c.color);
 
     detailEl.hidden = false;
+    scheduleRender();   // 该点转为「选中态」：不参与聚合、也不被筛选挡掉
 
     // 把地图中心挪到标记，留出详情卡的空间
     var isMobile = window.matchMedia("(max-width: 900px)").matches;
@@ -731,9 +791,49 @@
     return !!(p && ENEMY_IDS.has(p.id));
   }
 
+  /**
+   * 详情卡底部按钮的三种形态：
+   *   可打标点         → 「标记为已收集 / 已击杀」
+   *   信息点           → 收起按钮，改一行说明（地点、神庙、兴趣点不参与进度）
+   *   信息点 + 旧记录   → 说明后面挂一个「清除此记录」，让旧数据有出口
+   */
+  var collectNoteEl = document.getElementById("collectNote");
+
+  function clearLegacyRecord(pid) {
+    if (!collected.has(pid)) return;
+    collected.delete(pid);
+    persist();
+    scheduleRender();
+    updateBloodMoonUI();
+    setCollectUI(false);
+    toast("已清除该条旧记录");
+  }
+
   function setCollectUI(isDone) {
     var btn = document.getElementById("btnCollect");
     var label = document.getElementById("collectLabel");
+
+    if (!cur || !COLLECTIBLE[cur.cat]) {
+      btn.hidden = true;
+      collectNoteEl.hidden = false;
+      collectNoteEl.textContent = "";
+      var txt = document.createElement("span");
+      txt.textContent = "信息点 · 不参与收集进度";
+      collectNoteEl.appendChild(txt);
+      if (cur && collected.has(cur.id)) {
+        var pid = cur.id;
+        var clr = document.createElement("button");
+        clr.type = "button";
+        clr.className = "note-clear";
+        clr.textContent = "清除此记录";
+        clr.addEventListener("click", function () { clearLegacyRecord(pid); });
+        collectNoteEl.appendChild(clr);
+      }
+      return;
+    }
+
+    btn.hidden = false;
+    collectNoteEl.hidden = true;
     var enemy = isEnemyPoint(cur);
     btn.classList.toggle("done", isDone);
     label.textContent = enemy
@@ -742,7 +842,7 @@
   }
 
   document.getElementById("btnCollect").addEventListener("click", function () {
-    if (!cur) return;
+    if (!cur || !COLLECTIBLE[cur.cat]) return;
     var enemy = isEnemyPoint(cur);
     var name = NAMES[cur.name] || ENS[cur.name] || "";
     if (collected.has(cur.id)) {
@@ -761,6 +861,7 @@
   document.getElementById("detailClose").addEventListener("click", function () {
     detailEl.hidden = true;
     cur = null;
+    scheduleRender();   // 关掉后该点回到常规规则，可以重新参与聚合
   });
 
   /* 位置缩略图：直接从本地瓦片裁切，无需额外图片资源 */
@@ -943,6 +1044,7 @@
     while (c !== null && c !== undefined) { chain.push(c); c = CATS[c].parent; }
     chain.forEach(function (i) { shown[i] = true; });
     syncCheckUI();
+    ensurePointVisible(it);
     map.setView([it.lat, it.lng], 7, { animate: true });
     setTimeout(function () { openDetail(it); }, 260);
   });
@@ -964,19 +1066,94 @@
   }
 
   /* ----------------------------------------------------------
-     7. 进度 / 顶栏交互
+     7. 进度 / 筛选 / 顶栏交互
      ---------------------------------------------------------- */
+  var progressTotal = 0, progressDone = 0;
+
   function updateProgress() {
     var total = 0, done = 0;
     for (var i = 0; i < points.length; i++) {
       var p = points[i];
+      /* 分母只算可打标点：地点 / 神庙 / 兴趣点不参与收集，算进来只会把进度条稀释掉。 */
+      if (!COLLECTIBLE[p.cat]) continue;
       if (!catVisible(p.cat)) continue;
       total++;
       if (collected.has(p.id)) done++;
     }
+    progressTotal = total;
+    progressDone = done;
     document.getElementById("doneCount").textContent = done;
     document.getElementById("totalCount").textContent = total;
     document.getElementById("progressFill").style.width = total ? (done / total * 100) + "%" : "0";
+    updateFilterBar();
+  }
+
+  /* ---------------- 标记过滤（三态） ---------------- */
+  var filterSegEl = document.getElementById("filterSeg");
+
+  function setCollectFilter(f) {
+    if (f !== "only" && f !== "uncollected") f = "all";
+    if (f === collectFilter) return;
+    collectFilter = f;
+    filterSegEl.querySelectorAll("button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.f === f);
+    });
+    scheduleRender();
+  }
+
+  filterSegEl.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-f]");
+    if (b) setCollectFilter(b.dataset.f);
+  });
+
+  /**
+   * 筛选状态条：开了筛选就得让人知道现在在筛什么、以及为什么地图是空的。
+   * 三种收尾：池子为空 → 提示 + 「退出」；视野内为空 → 提示 + 「缩放到全部」；正常 → 数量 + 「退出」。
+   */
+  var filterBarEl = document.getElementById("filterBar");
+  var filterBarText = document.getElementById("filterBarText");
+  var filterBarAct = document.getElementById("filterBarAct");
+  var filterBarAction = "exit";
+
+  function updateFilterBar() {
+    if (collectFilter === "all") { filterBarEl.hidden = true; return; }
+
+    var isOnly = collectFilter === "only";
+    var pool = isOnly ? progressDone : progressTotal - progressDone;
+    var text, act, empty = false;
+
+    if (pool <= 0) {
+      text = isOnly ? "还没有标记" : "已经全部标记完成";
+      act = "退出";
+    } else if (visibleCount <= 0) {
+      text = isOnly ? "当前视野没有已标记" : "当前视野没有未标记";
+      act = "缩放到全部";
+      empty = true;
+    } else {
+      text = (isOnly ? "仅显示已标记 · " : "仅显示未标记 · ") + pool;
+      act = "退出";
+    }
+
+    if (filterBarText.textContent !== text) filterBarText.textContent = text;
+    if (filterBarAct.textContent !== act) filterBarAct.textContent = act;
+    filterBarEl.classList.toggle("empty", empty);
+    filterBarAction = empty ? "fit" : "exit";
+    filterBarEl.hidden = false;
+  }
+
+  filterBarAct.addEventListener("click", function () {
+    if (filterBarAction === "fit") { map.fitBounds(bounds, { padding: [10, 10] }); return; }
+    setCollectFilter("all");
+  });
+
+  /** 搜索命中一个被筛选挡掉的点时，先退回「全部」，否则定位过去也看不见 */
+  function ensurePointVisible(p) {
+    if (collectFilter === "all") return;
+    var done = collected.has(p.id);
+    if ((collectFilter === "only" && done) ||
+        (collectFilter === "uncollected" && !done)) return;
+    setCollectFilter("all");
+    toast("已切回全部标记");
   }
 
   document.getElementById("allOn").addEventListener("click", function () {
@@ -989,14 +1166,6 @@
   });
   document.getElementById("btnFit").addEventListener("click", function () {
     map.fitBounds(bounds, { padding: [10, 10] });
-  });
-
-  var btnDone = document.getElementById("btnDone");
-  btnDone.classList.add("on");
-  btnDone.addEventListener("click", function () {
-    showCollected = !showCollected;
-    btnDone.classList.toggle("on", showCollected);
-    scheduleRender();
   });
 
   document.getElementById("btnReset").addEventListener("click", function () {
@@ -1069,6 +1238,7 @@
         while (c !== null && c !== undefined) { chain.push(c); c = CATS[c].parent; }
         chain.forEach(function (i) { shown[i] = true; });
         syncCheckUI();
+        ensurePointVisible(hit);
         map.setView([hit.lat, hit.lng], z || 7);
         setTimeout(function () { openDetail(hit); }, 320);
         return;

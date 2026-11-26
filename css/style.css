@@ -322,6 +322,35 @@ input  { font-family: inherit; }
   box-shadow: 0 0 10px var(--accent-glow);
   transition: width .3s ease;
 }
+/* 分母口径说明：只算可打标点，写出来免得看到 3446 以为是数据缺失 */
+.progress-note {
+  margin-top: 6px;
+  font-size: 9.5px; letter-spacing: .04em;
+  color: var(--text-mute);
+}
+
+/* 三态筛选：全部 / 已标记 / 未标记。布尔开关只能「隐藏已收集」，
+   收尾阶段想复核已清过的点就没路走了。 */
+.filter-seg {
+  display: flex; gap: 2px;
+  margin-top: 10px; padding: 2px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.filter-seg button {
+  flex: 1 1 0; height: 26px;
+  font-size: 11px; letter-spacing: .02em;
+  color: var(--text-dim);
+  border-radius: 6px;
+  transition: all .14s;
+}
+.filter-seg button:hover { color: var(--accent); }
+.filter-seg button.on {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
 .reset-btn {
   width: 100%; margin-top: 10px; height: 28px;
   font-size: 11px; color: var(--text-mute);
@@ -511,6 +540,22 @@ input  { font-family: inherit; }
   display: grid; place-items: center;
 }
 
+/* 选中态：详情卡正开着的那一个点。加一圈希卡蓝光晕并抬到最上层，
+   既不参与聚合，也不被标记筛选挡掉 —— 否则缩小一级它就并进簇里消失了。 */
+.mk.sel {
+  filter: drop-shadow(0 0 6px rgba(103, 198, 232, .85)) drop-shadow(0 1px 3px rgba(0, 0, 0, .8));
+}
+.mk.sel::before {
+  content: "";
+  position: absolute; inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(103, 198, 232, .85);
+  background: rgba(103, 198, 232, .14);
+  box-shadow: 0 0 14px rgba(103, 198, 232, .45);
+  pointer-events: none;
+}
+.mk.sel:hover { transform: none; }
+
 /* 聚合簇 */
 .cluster {
   display: grid; place-items: center;
@@ -655,6 +700,8 @@ input  { font-family: inherit; }
   transition: all .16s;
 }
 .collect-btn:hover { background: rgba(103, 198, 232, .2); }
+/* 类选择器上的 display 会盖掉 [hidden] 自带的 display:none，必须显式还回去 */
+.collect-btn[hidden] { display: none; }
 .collect-btn .tick { opacity: 0; transition: opacity .16s; }
 .collect-btn.done {
   color: #3cbc75;
@@ -662,6 +709,25 @@ input  { font-family: inherit; }
   background: rgba(60, 188, 117, .1);
 }
 .collect-btn.done .tick { opacity: 1; }
+
+/* 信息点（地点 / 神庙 / 兴趣点）：不给打标按钮，只说明它不参与进度 */
+.collect-note {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 10.5px; letter-spacing: .04em;
+  color: var(--text-mute);
+}
+.collect-note[hidden] { display: none; }
+.collect-note .note-clear {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.collect-note .note-clear:hover { color: var(--danger); border-color: rgba(224, 106, 90, .4); }
 
 /* ------------------------------------------------------------
    提示
@@ -683,6 +749,45 @@ input  { font-family: inherit; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* 筛选状态条：左下角浮起，和右下的详情卡、底中的提示都错开。
+   开了筛选却一屏空标记时，它就是「界面没坏」的唯一解释。 */
+.filter-bar {
+  position: fixed;
+  left: calc(var(--panel-w) + 14px);
+  bottom: 16px;
+  z-index: 1000;
+  display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - var(--panel-w) - 28px);
+  padding: 7px 8px 7px 13px;
+  font-size: 11.5px; letter-spacing: .03em;
+  color: var(--text-dim);
+  background: rgba(11, 16, 23, .95);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: barIn .18s ease-out;
+}
+.filter-bar[hidden] { display: none; }
+@keyframes barIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.filter-bar.empty { border-color: rgba(232, 198, 122, .45); }
+.filter-bar.empty #filterBarText { color: var(--gold); }
+.filter-bar button {
+  flex: 0 0 auto;
+  height: 24px; padding: 0 11px;
+  font-size: 11px;
+  color: var(--accent);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  transition: all .14s;
+}
+.filter-bar button:hover { background: rgba(103, 198, 232, .22); }
+
 /* ------------------------------------------------------------
    响应式
    ------------------------------------------------------------ */
@@ -691,7 +796,6 @@ input  { font-family: inherit; }
 
   .only-mobile { display: grid; }
   .brand-text p { display: none; }
-  .top-actions .ghost-btn:not(#btnFit) { display: none; }
 
   .panel {
     width: 280px;
@@ -709,6 +813,13 @@ input  { font-family: inherit; }
   }
   .detail-shot { height: 128px; flex-basis: 128px; }
   .search-wrap kbd { display: none; }
+
+  /* 窄屏底部被详情卡占着，状态条抬到提示条上方，两者不打架 */
+  .filter-bar {
+    left: 12px;
+    bottom: 64px;
+    max-width: calc(100vw - 24px);
+  }
 }
 
 @media (max-width: 560px) {

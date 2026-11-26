@@ -6,7 +6,7 @@
 <title>海拉鲁大陆</title>
 <meta name="description" content="海拉鲁大陆互动地图，收录神庙、呀哈哈、装备、宝箱、首领等近 4000 个标记点，全中文。">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=1795000905">
+<link rel="stylesheet" href="css/style.css?v=1795085400">
 </head>
 <body>
 
@@ -32,7 +32,6 @@
 
   <div class="top-actions">
     <button class="ghost-btn" id="btnFit" title="回到全图">全图</button>
-    <button class="ghost-btn" id="btnDone" title="显示/隐藏已收集">已收集</button>
   </div>
 </header>
 
@@ -53,6 +52,14 @@
       <span><b id="doneCount">0</b> / <b id="totalCount">0</b></span>
     </div>
     <div class="progress-bar"><i id="progressFill"></i></div>
+    <p class="progress-note">只统计装备 / 物品 / 敌人</p>
+
+    <div class="filter-seg" id="filterSeg" role="group" aria-label="标记过滤">
+      <button type="button" data-f="all" class="on">全部</button>
+      <button type="button" data-f="only">已标记</button>
+      <button type="button" data-f="uncollected">未标记</button>
+    </div>
+
     <button class="bloodmoon-btn" id="btnBloodMoon" title="清除全部敌人标记">
       <span class="moon-ico"></span>
       <span class="bm-text"><b>血月</b><small id="bmSub">暂无敌人标记</small></span>
@@ -83,19 +90,23 @@
     <button class="collect-btn" id="btnCollect">
       <span class="tick">✓</span><span id="collectLabel">标记为已收集</span>
     </button>
+    <div class="collect-note" id="collectNote" hidden></div>
   </div>
 </div>
 
-<div class="legend" id="legend" hidden></div>
+<div class="filter-bar" id="filterBar" hidden>
+  <span id="filterBarText"></span>
+  <button type="button" id="filterBarAct"></button>
+</div>
 
 <div class="toast" id="toast"></div>
 
 <script src="vendor/leaflet.js"></script>
-<script src="data/map-data.js?v=1795000905"></script>
-<script src="js/icons.js?v=1795000905"></script>
-<script src="data/regions.js?v=1795000905"></script>
-<script src="data/regions-game.js?v=1795000905"></script>
-<script src="data/place-names.js?v=1795000905"></script>
-<script src="js/app.js?v=1795000905"></script>
+<script src="data/map-data.js?v=1795085400"></script>
+<script src="js/icons.js?v=1795085400"></script>
+<script src="data/regions.js?v=1795085400"></script>
+<script src="data/regions-game.js?v=1795085400"></script>
+<script src="data/place-names.js?v=1795085400"></script>
+<script src="js/app.js?v=1795085400"></script>
 </body>
 </html>
