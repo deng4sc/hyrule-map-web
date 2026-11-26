@@ -5,3 +5,8 @@
 # Python 缓存
 __pycache__/
 *.py[cod]
+
+# 本地工作区（迁移记录与原始会话流水，不入公开仓库）
+.workbuddy/
+sessions/
+_migration/
