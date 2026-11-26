@@ -62,19 +62,14 @@ input  { font-family: inherit; }
 
 .brand { display: flex; align-items: center; gap: 11px; flex: 0 0 auto; }
 
+/* 站点图标与 APP 保持一致：favicon.svg（深底 + 青色环 + 金色六角星） */
 .brand-mark {
-  width: 26px; height: 26px;
-  border: 1.5px solid var(--accent);
-  border-radius: 50%;
-  position: relative;
-  box-shadow: 0 0 14px var(--accent-glow), inset 0 0 10px rgba(103, 198, 232, .2);
+  width: 30px; height: 30px;
+  flex: 0 0 auto;
+  background: url("../favicon.svg") center / contain no-repeat;
+  border-radius: 7px;
+  filter: drop-shadow(0 0 9px var(--accent-glow));
 }
-.brand-mark::before,
-.brand-mark::after {
-  content: ""; position: absolute; left: 50%; top: 50%; background: var(--accent);
-}
-.brand-mark::before { width: 10px; height: 1px; transform: translate(-50%, -50%); }
-.brand-mark::after  { width: 1px; height: 10px; transform: translate(-50%, -50%); }
 
 .brand-text h1 {
   font-size: 15px; font-weight: 600; letter-spacing: .06em; line-height: 1.2;
@@ -823,7 +818,8 @@ input  { font-family: inherit; }
 }
 
 @media (max-width: 560px) {
-  .brand-mark { display: none; }
+  /* 图标是品牌识别的一部分，窄屏只缩尺寸不隐藏 */
+  .brand-mark { width: 24px; height: 24px; border-radius: 6px; }
   .brand-text h1 { font-size: 12.5px; letter-spacing: 0; }
   .top-actions { display: none; }
   .search-wrap { max-width: none; min-width: 0; height: 34px; padding-left: 30px; }

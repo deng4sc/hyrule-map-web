@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="海拉鲁导航">
+  <title>海拉鲁导航</title>
+  <rect width="64" height="64" rx="14" fill="#071820"/>
+  <!-- 青色圆环 -->
+  <circle cx="32" cy="32" r="18.4" fill="none" stroke="#5FD3D0" stroke-width="2.6"/>
+  <!-- 金色六角星（实心；小尺寸下比描边版更可辨认） -->
+  <path d="M43.60,32.00 L37.17,34.99 L37.80,42.05 L32.00,37.97 L26.20,42.05 L26.83,34.99 L20.40,32.00 L26.83,29.01 L26.20,21.95 L32.00,26.03 L37.80,21.95 L37.17,29.01 Z" fill="#F5C14E"/>
+</svg>
