@@ -6,6 +6,8 @@
 
 找神庙、查材料、追踪收集进度——都在浏览器里，无需安装、无需后端。
 
+**在线访问**：https://deng4sc.github.io/hyrule-map-web/
+
 [能做什么](#它能帮你做什么) · [功能](#功能速览) · [部署](#部署) · [快捷键](#交互速查)
 
 ![点击标记查看详情：名称、说明、坐标、周边地形预览与收集状态](docs/preview.png)
@@ -78,9 +80,11 @@
 
 ## 部署
 
-纯静态站点，无构建步骤、无后端依赖，可直接由 GitHub Pages 托管。
+纯静态站点，无构建步骤、无后端依赖，已通过 GitHub Pages 发布。
 
-在仓库页面进入 **Settings → Pages → Build and deployment**，Source 选择 **Deploy from a branch**，分支选 `main`、目录选 `/ (root)`，保存后等待部署完成。访问地址为 `https://<用户名>.github.io/<仓库名>/`。
+**当前在线地址**：https://deng4sc.github.io/hyrule-map-web/
+
+Pages 配置：仓库 **Settings → Pages → Build and deployment**，Source 为 **Deploy from a branch**，分支 `main`、目录 `/ (root)`。推送到 `main` 后等待 GitHub 完成部署即可生效；自建站点时地址形如 `https://<用户名>.github.io/<仓库名>/`。
 
 > 仓库根目录的 `.nojekyll` 确保 Pages 原样发布全部静态资源；所有资源引用均为相对路径，可直接部署在项目子路径下。
 

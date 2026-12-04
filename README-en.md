@@ -6,6 +6,8 @@ English · [简体中文](README.md)
 
 Find shrines, look up materials, and track your collection progress — all in the browser. No installation, no backend.
 
+**Live demo**: https://deng4sc.github.io/hyrule-map-web/
+
 [What You Can Do](#what-you-can-do) · [Features](#features-at-a-glance) · [Deployment](#deployment) · [Shortcuts](#shortcuts)
 
 ![Click a marker to see its name, description, coordinates, surrounding terrain preview, and collection status](docs/preview.png)
@@ -74,9 +76,11 @@ On narrow screens the category panel becomes a drawer and the detail card a bott
 
 ## Deployment
 
-A purely static site — no build step, no backend — ready to host on GitHub Pages.
+A purely static site — no build step, no backend — hosted on GitHub Pages.
 
-In the repository, go to **Settings → Pages → Build and deployment**, set Source to **Deploy from a branch**, choose branch `main` and directory `/ (root)`, then save and wait for deployment. The site will be available at `https://<username>.github.io/<repository>/`.
+**Live URL**: https://deng4sc.github.io/hyrule-map-web/
+
+Pages configuration: in the repository, go to **Settings → Pages → Build and deployment**, set Source to **Deploy from a branch**, branch `main`, directory `/ (root)`. After each push to `main`, wait for GitHub to finish deployment. For a self-hosted copy, the URL follows `https://<username>.github.io/<repository>/`.
 
 > The `.nojekyll` file at the repository root makes Pages publish all static assets as-is; every asset reference is relative, so the site works under a project subpath.
 
